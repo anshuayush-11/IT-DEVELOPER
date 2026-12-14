@@ -8,7 +8,10 @@
  *   (or use the path relative to each HTML file)
  */
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE =
+  window.location.port === '5000' && window.location.origin !== 'null'
+    ? '/api'
+    : 'http://localhost:5000/api';
 
 // ─── Token Storage ────────────────────────────────────────────────────────────
 const Auth = {
@@ -40,9 +43,23 @@ async function apiFetch(endpoint, options = {}) {
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
 
-  const data = await res.json();
+  const text = await res.text();
+  let data = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
+  }
 
   if (!res.ok) {
+    if (res.status === 401 && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/register')) {
+      Auth.clear();
+      if (!window.location.pathname.endsWith('/login.html')) {
+        window.location.href = '/login.html';
+      }
+    }
     throw new Error(data.message || 'API request failed');
   }
 
@@ -150,3 +167,72 @@ function showToast(message, type = 'success') {
   document.body.appendChild(toast);
   setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
 }
+
+// ─── Wire shared sidebar navigation, user badge, and Sign Out button ──────────
+document.addEventListener('DOMContentLoaded', () => {
+  const user = Auth.getUser();
+  const pathMap = {
+    'teacher-dashboard': '/teacher-dashboard.html',
+    'mark-attendance': '/mark-attendance.html',
+    'attendance-records': '/attendance-records-analytics.html',
+    'analytics': '/attendance-records-analytics.html',
+    'classes-and-students': '/mark-attendance.html',
+    'settings': '/index.html',
+  };
+
+  document.querySelectorAll('nav a[data-path]').forEach((link) => {
+    const key = link.getAttribute('data-path');
+    if (user?.role === 'student') {
+      if (key === 'teacher-dashboard' || key === 'attendance-records' || key === 'analytics') {
+        link.setAttribute('href', '/student-attendance-portal.html');
+      } else if (key === 'settings') {
+        link.setAttribute('href', '/index.html');
+      } else {
+        link.classList.add('hidden');
+      }
+    } else if (pathMap[key]) {
+      link.setAttribute('href', pathMap[key]);
+    }
+  });
+
+  // Update sidebar role badge & header profile if user is signed in
+  if (user) {
+    const rolePill = document.querySelector('aside .rounded-full');
+    if (rolePill) {
+      rolePill.textContent = user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User';
+    }
+    const headerName = document.querySelector('header .text-right p:first-child');
+    const headerSub = document.querySelector('header .text-right p:last-child');
+    if (headerName) headerName.textContent = user.name || headerName.textContent;
+    if (headerSub) {
+      headerSub.textContent = user.department || (user.rollNumber ? `Roll: ${user.rollNumber}` : headerSub.textContent);
+    }
+
+    // Add a Sign Out button in header if none is present
+    const headerRight = document.querySelector('header > div > div:last-child');
+    if (headerRight && !document.querySelector('[data-logout]')) {
+      const logoutBtn = document.createElement('button');
+      logoutBtn.type = 'button';
+      logoutBtn.setAttribute('data-logout', 'true');
+      logoutBtn.title = 'Sign out';
+      logoutBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-error-container hover:text-on-error-container transition-colors';
+      logoutBtn.innerHTML = '<span class="material-symbols-outlined text-[16px]">logout</span><span class="hidden md:inline">Sign out</span>';
+      logoutBtn.addEventListener('click', () => AuthAPI.logout());
+      headerRight.appendChild(logoutBtn);
+    }
+  }
+
+  // Mobile sidebar drawer toggle (< 1024px)
+  const sidebar = document.querySelector('body > aside');
+  const headerLeft = document.querySelector('header > div > div:first-child');
+  if (sidebar && headerLeft && !document.getElementById('_mobileMenuBtn')) {
+    const menuBtn = document.createElement('button');
+    menuBtn.id = '_mobileMenuBtn';
+    menuBtn.type = 'button';
+    menuBtn.title = 'Toggle navigation';
+    menuBtn.className = 'lg:hidden p-2 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors shrink-0';
+    menuBtn.innerHTML = '<span class="material-symbols-outlined text-[22px]">menu</span>';
+    menuBtn.addEventListener('click', () => sidebar.classList.toggle('sidebar-open'));
+    headerLeft.prepend(menuBtn);
+  }
+});

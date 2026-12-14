@@ -109,8 +109,8 @@
 }
 .idx-container {
   width: 100%;
-  max-width: min(92vw, 1200px);
-  padding: clamp(1rem, 3vw, 2.5rem) clamp(0.75rem, 2.5vw, 2rem);
+  max-width: min(94vw, 1440px);
+  padding: clamp(1.25rem, 3vw, 3rem) clamp(0.75rem, 3vw, 2.5rem);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -276,3 +276,20 @@
 .lgn-chip.teacher { background: #e5eeff; color: #3c475a; border-color: #bcc7de; }
 .lgn-chip.student { background: #d4fce8; color: #00301f; border-color: #68dba9; }
 .lgn-chip:hover { filter: brightness(0.93); }
+
+/* ─── Responsive Dashboard Shell (< 1024px) ──────────────────────────────── */
+@media (max-width: 1023px) {
+  body > aside {
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  body > aside.sidebar-open {
+    transform: translateX(0);
+  }
+  body > div.pl-72 {
+    padding-left: 0 !important;
+  }
+  body > div.pl-72 > header.left-72 {
+    left: 0 !important;
+  }
+}
